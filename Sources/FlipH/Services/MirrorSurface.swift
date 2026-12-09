@@ -3,6 +3,15 @@ import MetalKit
 import CoreImage
 import FlipCore
 
+// macOS only lets the frontmost app hide the pointer. This window-server property
+// (private API) lets Flip H hide it while another app is in front.
+@_silgen_name("_CGSDefaultConnection")
+private func CGSDefaultConnection() -> Int32
+@_silgen_name("CGSSetConnectionProperty")
+@discardableResult
+private func CGSSetConnectionProperty(_ connection: Int32, _ target: Int32,
+                                      _ key: CFString, _ value: CFTypeRef) -> Int32
+
 final class MirrorPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
@@ -64,6 +73,8 @@ final class MirrorSurface: NSObject, MTKViewDelegate {
         panel.backgroundColor = .black
         panel.contentView = metalView
         super.init()
+        CGSSetConnectionProperty(CGSDefaultConnection(), CGSDefaultConnection(),
+                                 "SetsCursorInBackground" as CFString, kCFBooleanTrue)
         metalView.delegate = self
         if usesSingleScreen {
             NotificationCenter.default.addObserver(self, selector: #selector(menuDidBeginTracking),
@@ -120,6 +131,10 @@ final class MirrorSurface: NSObject, MTKViewDelegate {
             if showsMirroredCursor, let cursorImage {
                 source = PointerImage.placed(cursorImage, pointSize: cursorSize, hotspot: cursorHotspot,
                                              location: point, screenFrame: screenFrame,
+                                             sourceSize: source.extent.size)
+                    .composited(over: source)
+                    .cropped(to: source.extent)
+                source = PointerImage.tipDot(location: point, screenFrame: screenFrame,
                                              sourceSize: source.extent.size)
                     .composited(over: source)
                     .cropped(to: source.extent)

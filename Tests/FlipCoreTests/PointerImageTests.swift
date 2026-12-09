@@ -4,6 +4,19 @@ import XCTest
 @testable import FlipCore
 
 final class PointerImageTests: XCTestCase {
+    func testRedDotIsCentredOnClickPoint() {
+        let screen = CGRect(x: 3440, y: 436, width: 1600, height: 900)
+        let dot = PointerImage.tipDot(location: CGPoint(x: 3440 + 800, y: 436 + 450),
+                                      screenFrame: screen, sourceSize: screen.size)
+        XCTAssertEqual(dot.extent.midX, 800, accuracy: 0.5)
+        XCTAssertEqual(dot.extent.midY, 450, accuracy: 0.5)
+        var pixel = [UInt8](repeating: 0, count: 4)
+        CIContext().render(dot, toBitmap: &pixel, rowBytes: 4,
+                           bounds: CGRect(x: 800, y: 450, width: 1, height: 1),
+                           format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+        XCTAssertEqual(pixel, [255, 0, 0, 255])
+    }
+
     /// Renders the real macOS arrow and checks that its tip lands on the click point.
     func testRealArrowTipLandsOnClickPoint() throws {
         _ = NSApplication.shared
